@@ -3761,7 +3761,7 @@
 }
 .rm-art-frame {
   border: 1px solid #e5e0d8;
-  box-shadow: inset 0 0 0 2px #c5a059;
+  position: relative;
   min-height: 297mm;
   box-sizing: border-box;
   padding: 40px 48px;
@@ -3770,6 +3770,9 @@
   font-family: 'Lato', 'Plus Jakarta Sans', sans-serif;
   color: #2d2a26;
 }
+/* Gold inner frame line. Drawn as a border, not an inset box-shadow: the PDF
+   renderer (html2canvas) paints inset shadows as a solid gold block on wide screens. */
+.rm-art-frame::before { content: ""; position: absolute; inset: 0; border: 2px solid #c5a059; pointer-events: none; }
 .rm-report-header { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 1px solid #c5a059; padding-bottom: 20px; }
 .rm-report-logo { height: 60px; width: auto; object-fit: contain; }
 .rm-header-right { text-align: right; }
