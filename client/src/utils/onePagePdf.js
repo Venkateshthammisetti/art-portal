@@ -1,7 +1,7 @@
 // Report Maker: the monthly report is always one A4 page.
 // - The preview is always laid out as an A4 page (210 mm wide), on phones too,
 //   and shown scaled down to fit the screen (usePageFit).
-// - The PDF is captured with the desktop layout, and if the report is longer
+// - The PDF is captured with the desktop layout (the window's own width, at least 1280 px), and if the report is longer
 //   than one page it is shrunk to fit on a single page instead of spilling
 //   onto a second one (makeOnePagePdf).
 import { useEffect, useState } from "react";
@@ -16,8 +16,12 @@ export const fitRatio = (heightPx) => (heightPx > A4_H_PX + 1 ? A4_H_PX / height
 // Build the PDF with html2pdf (loaded from the CDN) and keep it to one page.
 // Returns the jsPDF document: .save(name) or .output("blob").
 export const makeOnePagePdf = async (html2pdf, element, opt) => {
+  // Capture with the desktop layout (at least 1280 px wide). Never narrower than
+  // the real window: html2pdf centres the page in the real window, so a
+  // different width on a wide screen shifts the page and cuts off its left side.
+  const windowWidth = Math.max(1280, Math.ceil(window.innerWidth || 0), document.documentElement.clientWidth || 0);
   const worker = html2pdf()
-    .set({ ...opt, html2canvas: { ...(opt.html2canvas || {}), windowWidth: 1280 } })
+    .set({ ...opt, html2canvas: { ...(opt.html2canvas || {}), windowWidth } })
     .from(element)
     .toPdf();
   const pdf = await worker.get("pdf");
