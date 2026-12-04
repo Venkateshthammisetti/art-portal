@@ -13,18 +13,67 @@ export const A4_H_PX = 297 * MM; // ≈ 1123
 // How much the page has to shrink to fit one A4 page (1 = fits as it is)
 export const fitRatio = (heightPx) => (heightPx > A4_H_PX + 1 ? A4_H_PX / heightPx : 1);
 
+// Photos come from Cloudinary (another site). The preview shows them from the
+// browser's saved copy, which can lack the "allowed for other sites" (CORS)
+// header, so the PDF renderer couldn't use them and left empty boxes. Before
+// capturing, fetch each photo fresh (skipping that saved copy) and put it into
+// the page as data; put the original addresses back afterwards.
+const toDataUrl = (blob) => new Promise((resolve, reject) => {
+  const r = new FileReader();
+  r.onload = () => resolve(r.result);
+  r.onerror = reject;
+  r.readAsDataURL(blob);
+});
+const loaded = (img) => (img.complete && img.naturalWidth ? Promise.resolve() : new Promise((resolve) => {
+  img.addEventListener("load", resolve, { once: true });
+  img.addEventListener("error", resolve, { once: true });
+  setTimeout(resolve, 5000);
+}));
+// viaServer(url) → Blob: fallback through our API (GET /api/report-image)
+export const inlineImages = async (element, viaServer = null) => {
+  const imgs = [...element.querySelectorAll("img")].filter((img) => {
+    const src = img.getAttribute("src") || "";
+    return /^https?:/i.test(src) && new URL(src, window.location.href).origin !== window.location.origin;
+  });
+  const originals = [];
+  await Promise.all(imgs.map(async (img) => {
+    const src = img.getAttribute("src");
+    try {
+      let blob = null;
+      try {
+        const res = await fetch(src, { mode: "cors", cache: "reload" });
+        if (res.ok) blob = await res.blob();
+      } catch { /* not allowed for other sites: ask our server below */ }
+      if (!blob && viaServer) blob = await viaServer(src);
+      if (!blob) return;
+      const data = await toDataUrl(blob);
+      originals.push([img, src]);
+      img.setAttribute("src", data);
+      await loaded(img);
+    } catch { /* leave it: html2canvas tries the address itself */ }
+  }));
+  return () => originals.forEach(([img, src]) => img.setAttribute("src", src));
+};
+
 // Build the PDF with html2pdf (loaded from the CDN) and keep it to one page.
 // Returns the jsPDF document: .save(name) or .output("blob").
-export const makeOnePagePdf = async (html2pdf, element, opt) => {
+export const makeOnePagePdf = async (html2pdf, element, opt, viaServer = null) => {
   // Capture with the desktop layout (at least 1280 px wide). Never narrower than
   // the real window: html2pdf centres the page in the real window, so a
   // different width on a wide screen shifts the page and cuts off its left side.
   const windowWidth = Math.max(1280, Math.ceil(window.innerWidth || 0), document.documentElement.clientWidth || 0);
-  const worker = html2pdf()
-    .set({ ...opt, html2canvas: { ...(opt.html2canvas || {}), windowWidth } })
-    .from(element)
-    .toPdf();
-  const pdf = await worker.get("pdf");
+  const restore = await inlineImages(element, viaServer);
+  let worker;
+  let pdf;
+  try {
+    worker = html2pdf()
+      .set({ ...opt, html2canvas: { ...(opt.html2canvas || {}), windowWidth } })
+      .from(element)
+      .toPdf();
+    pdf = await worker.get("pdf");
+  } finally {
+    restore();
+  }
   const pages = pdf.getNumberOfPages();
   if (pages <= 1) return pdf;
 
