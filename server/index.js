@@ -1158,6 +1158,8 @@ app.use("/api", require("./checkins"));
 app.use("/api", require("./classAttendance").router);
 // Admin Insights: students, fees, attendance by class and teacher (server/insights.js)
 app.use("/api", require("./insights").router);
+// Report Maker: artwork photos for the report PDF (server/reportImage.js)
+app.use("/api", require("./reportImage").router);
 // Admin › Academic Resources: folders of links, notes and files (server/resources.js)
 app.use("/api/resources", require("./resources"));
 

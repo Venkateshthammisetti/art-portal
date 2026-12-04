@@ -1915,6 +1915,13 @@ const TeacherDashboard = ({ user, onLogout }) => {
     jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
   });
 
+  // Artwork photo through our server, for when the browser can't read it from Cloudinary directly
+  const rmImageViaServer = (url) =>
+    axios
+      .get("https://art-portal-7n6r.onrender.com/api/report-image", { params: { url }, responseType: "blob" })
+      .then((r) => r.data)
+      .catch(() => null);
+
   const handleDownloadReport = () => {
     if (!rmLibReady || !window.html2pdf) {
       setMsg("PDF engine still loading, try again in a moment");
@@ -1922,7 +1929,7 @@ const TeacherDashboard = ({ user, onLogout }) => {
       return;
     }
     const opt = buildRmPdfOptions();
-    makeOnePagePdf(window.html2pdf, rmPreviewRef.current, opt)
+    makeOnePagePdf(window.html2pdf, rmPreviewRef.current, opt, rmImageViaServer)
       .then((pdf) => pdf.save(opt.filename))
       .catch(() => { setMsg("❌ Couldn't make the PDF, try again"); setTimeout(() => setMsg(""), 3000); });
   };
@@ -1941,7 +1948,7 @@ const TeacherDashboard = ({ user, onLogout }) => {
     setRmGenerating(true);
     try {
       const opt = buildRmPdfOptions();
-      const pdfBlob = (await makeOnePagePdf(window.html2pdf, rmPreviewRef.current, opt)).output("blob");
+      const pdfBlob = (await makeOnePagePdf(window.html2pdf, rmPreviewRef.current, opt, rmImageViaServer)).output("blob");
 
       const formData = new FormData();
       formData.append("studentId", rmForm.studentId);
