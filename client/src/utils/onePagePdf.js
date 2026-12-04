@@ -52,7 +52,49 @@ export const inlineImages = async (element, viaServer = null) => {
       await loaded(img);
     } catch { /* leave it: html2canvas tries the address itself */ }
   }));
-  return () => originals.forEach(([img, src]) => img.setAttribute("src", src));
+  const restoreFit = fitImagesToBoxes(element);
+  return () => {
+    restoreFit();
+    originals.forEach(([img, src]) => img.setAttribute("src", src));
+  };
+};
+
+// html2canvas ignores object-fit and stretches every photo to its box, so
+// portrait and landscape artwork came out squashed. Draw each photo at its
+// box's exact size first (whole picture on the tile colour for "contain",
+// centre-cropped for "cover"), so nothing is left to stretch.
+const fitImagesToBoxes = (element) => {
+  const undo = [];
+  element.querySelectorAll("img").forEach((img) => {
+    try {
+      const cs = window.getComputedStyle(img);
+      const fit = cs.objectFit;
+      if (fit !== "contain" && fit !== "cover") return;
+      const bw = img.clientWidth;
+      const bh = img.clientHeight;
+      const iw = img.naturalWidth;
+      const ih = img.naturalHeight;
+      if (!bw || !bh || !iw || !ih) return;
+      if (Math.abs(bw / bh - iw / ih) < 0.01) return; // already the box's shape
+      const S = 3; // sharp at the PDF's 2x render
+      const c = document.createElement("canvas");
+      c.width = Math.round(bw * S);
+      c.height = Math.round(bh * S);
+      const ctx = c.getContext("2d");
+      const bg = cs.backgroundColor;
+      ctx.fillStyle = bg && bg !== "transparent" && !/rgba\(.*,\s*0\)$/.test(bg) ? bg : "#ffffff";
+      ctx.fillRect(0, 0, c.width, c.height);
+      const k = fit === "cover" ? Math.max(c.width / iw, c.height / ih) : Math.min(c.width / iw, c.height / ih);
+      const w = iw * k;
+      const h = ih * k;
+      ctx.drawImage(img, (c.width - w) / 2, (c.height - h) / 2, w, h);
+      const data = c.toDataURL("image/jpeg", 0.92);
+      undo.push([img, img.getAttribute("src"), img.style.objectFit]);
+      img.setAttribute("src", data);
+      img.style.objectFit = "fill";
+    } catch { /* a photo the browser won't let us read: html2canvas draws it as before */ }
+  });
+  return () => undo.forEach(([img, src, of]) => { img.setAttribute("src", src); img.style.objectFit = of; });
 };
 
 // Build the PDF with html2pdf (loaded from the CDN) and keep it to one page.
