@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import axios from "axios";
 import { TeacherReportThread } from "./ParentSelf";
-import { StudentProfileSheet, TMoreSheet, TeacherInbox, useTeacherThreads, absenceFor, istDateKey, useTodayNotes, ClassNoteSheet, ReportsDueCard, AtRiskCard, reportMonthKey } from "./TeacherExtras";
+import { StudentProfileSheet, TMoreSheet, TeacherInbox, useTeacherThreads, absenceFor, istDateKey, useTodayNotes, ClassNoteSheet, ReportsDueCard, AtRiskCard, reportMonthKey, ReportShareSheet } from "./TeacherExtras";
 import notify from "../utils/notify";
 import ToastHost from "./ToastHost";
 import ClassAttendanceCard from "./ClassAttendanceCard";
@@ -1096,6 +1096,7 @@ const TeacherDashboard = ({ user, onLogout }) => {
   const [feedbackHistory, setFeedbackHistory] = useState([]);
   const [historyMonth, setHistoryMonth] = useState(reportMonthKey);
   const [sharingReportId, setSharingReportId] = useState(null);
+  const [reportShare, setReportShare] = useState(null); // open "Send report" sheet
 
   // --- CERTIFICATIONS ---
   const [certStudent, setCertStudent] = useState("");
@@ -1658,54 +1659,47 @@ const TeacherDashboard = ({ user, onLogout }) => {
   // teacher's device and open WhatsApp with the customised message, ready
   // for them to attach the file that just landed in Downloads.
   //
-  // First choice, like Admin's fee reminder: open the parent's own WhatsApp
-  // chat (wa.me/<number>) with the message and the report link, so the teacher
-  // only has to press Send. The number is looked up for this one report when
-  // Share is tapped. The steps above are used only when no usable number is
-  // on file.
+  // First choice, like Admin's fee reminder: send it to the parent's own
+  // WhatsApp chat. The number is looked up for this one report when Share is
+  // tapped, the PDF is loaded at the same time, and ReportShareSheet walks the
+  // teacher through opening the chat and then sending the PDF into it. The
+  // steps above are used only when no usable number is on file.
   const shareFeedbackOnWhatsApp = async (item) => {
     if (!item.reportFile || sharingReportId) return;
 
     const studentName = item.studentId?.childName || "your child";
     const monthLabel = item.month ? formatMonthName(item.month) : "";
+    const fileName = `${studentName.replace(/\s+/g, "_")}_Report${
+      monthLabel ? `_${monthLabel.replace(/\s+/g, "_")}` : ""
+    }.pdf`;
 
-    // Open the tab now, while the tap still counts, so the browser doesn't
-    // block it as a pop-up once the number has loaded.
-    const chatTab = window.open("about:blank", "_blank");
     setSharingReportId(item._id);
-    let parent = null;
-    try {
-      const res = await axios.get(
+    const [parentRes, fileRes] = await Promise.allSettled([
+      axios.get(
         `https://art-portal-7n6r.onrender.com/api/feedback/${item._id}/whatsapp`,
         { params: { userId: currentUser._id } },
-      );
-      parent = res.data;
-    } catch (err) {
-      console.error("Couldn't load the parent's WhatsApp number", err);
-    }
+      ),
+      fetch(item.reportFile).then(async (res) => {
+        if (!res.ok) throw new Error(`Download failed: ${res.status}`);
+        const blob = await res.blob();
+        return new File([blob], fileName, { type: blob.type || "application/pdf" });
+      }),
+    ]);
+    setSharingReportId(null);
+    const parent = parentRes.status === "fulfilled" ? parentRes.value.data : null;
+    if (parentRes.status === "rejected") console.error("Couldn't load the parent's WhatsApp number", parentRes.reason);
+    if (fileRes.status === "rejected") console.error("Couldn't load the report PDF", fileRes.reason);
     if (parent?.number) {
-      const greet = parent.parentName ? `${parent.parentName} Sir/Madam` : "Sir/Madam";
-      const child = parent.childName || studentName;
-      // Plain text, no emoji (some phones show them as "?"), same as the fee reminder.
-      const text =
-        `Art progress report\n` +
-        `Hello ${greet}, this is Thevenkyart Art Academy.\n\n` +
-        `${child}'s art progress report${monthLabel ? ` for ${monthLabel}` : ""} is ready. You can open it here:\n` +
-        `${item.reportFile}\n\n` +
-        `You can also see it in the app under Reports.\n\n` +
-        `Thank you!`;
-      const url = `https://wa.me/${parent.number}?text=${encodeURIComponent(text)}`;
-      if (chatTab) {
-        chatTab.opener = null;
-        chatTab.location.href = url;
-      } else {
-        window.open(url, "_blank", "noopener,noreferrer");
-      }
-      setSharingReportId(null);
+      setReportShare({
+        number: parent.number,
+        parentName: parent.parentName,
+        childName: parent.childName || studentName,
+        month: monthLabel,
+        file: fileRes.status === "fulfilled" ? fileRes.value : null,
+        reportFile: item.reportFile,
+      });
       return;
     }
-    if (chatTab) chatTab.close();
-    setSharingReportId(null);
     notify.error(`No usable WhatsApp number on file for ${studentName}'s parent. Choose the chat yourself, and ask the office to fix the number.`);
     await sharePdfAnyChat(item, studentName, monthLabel);
   };
@@ -4205,6 +4199,9 @@ const TeacherDashboard = ({ user, onLogout }) => {
           onClose={() => setNoteFor(null)}
           onSaved={(note, created) => { todayNotes.set(noteFor._id, note); notify.success(created ? "Sent to parents" : "Note updated"); }}
         />
+      )}
+      {reportShare && (
+        <ReportShareSheet share={reportShare} dark={darkMode} onClose={() => setReportShare(null)} />
       )}
       {profileStudent && (
         <StudentProfileSheet
