@@ -1657,11 +1657,61 @@ const TeacherDashboard = ({ user, onLogout }) => {
   // unsupported browsers we do the next best thing: download the PDF to the
   // teacher's device and open WhatsApp with the customised message, ready
   // for them to attach the file that just landed in Downloads.
+  //
+  // First choice, like Admin's fee reminder: open the parent's own WhatsApp
+  // chat (wa.me/<number>) with the message and the report link, so the teacher
+  // only has to press Send. The number is looked up for this one report when
+  // Share is tapped. The steps above are used only when no usable number is
+  // on file.
   const shareFeedbackOnWhatsApp = async (item) => {
     if (!item.reportFile || sharingReportId) return;
 
     const studentName = item.studentId?.childName || "your child";
     const monthLabel = item.month ? formatMonthName(item.month) : "";
+
+    // Open the tab now, while the tap still counts, so the browser doesn't
+    // block it as a pop-up once the number has loaded.
+    const chatTab = window.open("about:blank", "_blank");
+    setSharingReportId(item._id);
+    let parent = null;
+    try {
+      const res = await axios.get(
+        `https://art-portal-7n6r.onrender.com/api/feedback/${item._id}/whatsapp`,
+        { params: { userId: currentUser._id } },
+      );
+      parent = res.data;
+    } catch (err) {
+      console.error("Couldn't load the parent's WhatsApp number", err);
+    }
+    if (parent?.number) {
+      const greet = parent.parentName ? `${parent.parentName} Sir/Madam` : "Sir/Madam";
+      const child = parent.childName || studentName;
+      // Plain text, no emoji (some phones show them as "?"), same as the fee reminder.
+      const text =
+        `Art progress report\n` +
+        `Hello ${greet}, this is Thevenkyart Art Academy.\n\n` +
+        `${child}'s art progress report${monthLabel ? ` for ${monthLabel}` : ""} is ready. You can open it here:\n` +
+        `${item.reportFile}\n\n` +
+        `You can also see it in the app under Reports.\n\n` +
+        `Thank you!`;
+      const url = `https://wa.me/${parent.number}?text=${encodeURIComponent(text)}`;
+      if (chatTab) {
+        chatTab.opener = null;
+        chatTab.location.href = url;
+      } else {
+        window.open(url, "_blank", "noopener,noreferrer");
+      }
+      setSharingReportId(null);
+      return;
+    }
+    if (chatTab) chatTab.close();
+    setSharingReportId(null);
+    notify.error(`No usable WhatsApp number on file for ${studentName}'s parent. Choose the chat yourself, and ask the office to fix the number.`);
+    await sharePdfAnyChat(item, studentName, monthLabel);
+  };
+
+  // No parent number: share the PDF itself and let the teacher pick the chat.
+  const sharePdfAnyChat = async (item, studentName, monthLabel) => {
     const message = `Hi! Sharing ${studentName}'s art progress report${
       monthLabel ? ` for ${monthLabel}` : ""
     } from Thevenkyart Art Academy.`;
