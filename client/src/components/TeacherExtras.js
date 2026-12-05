@@ -88,8 +88,85 @@ export const TMoreSheet = ({ items, active, onPick, onClose, dark }) => (
   </TSheet>
 );
 
+// ---------- send a report to the parent on WhatsApp ----------
+// A WhatsApp link (wa.me/<number>) can carry text only, and the phone's share
+// sheet can carry the PDF but can't choose the contact. So it is two taps:
+// 1) open the parent's own chat with the message (this also puts the chat at
+//    the top of WhatsApp's list), 2) send the real PDF through the share sheet
+//    and pick that chat. Where files can't be shared (computers), step 2
+//    downloads the PDF to attach in the chat instead.
+// share: { number, parentName, childName, month, file (File | null), reportFile }
+export const ReportShareSheet = ({ share, dark, onClose }) => {
+  const [opened, setOpened] = useState(false);
+  const [sent, setSent] = useState(false);
+  const [error, setError] = useState("");
+  const { number, parentName, childName, month, file, reportFile } = share;
+  const who = parentName || `${childName}'s parent`;
+  const canShareFile = !!file && typeof navigator !== "undefined" && !!navigator.canShare && navigator.canShare({ files: [file] });
+  // Plain text, no emoji (some phones show them as "?"), same as the fee reminder.
+  const text =
+    `Art progress report\n` +
+    `Hello ${parentName ? `${parentName} Sir/Madam` : "Sir/Madam"}, this is Thevenkyart Art Academy.\n\n` +
+    `${childName}'s art progress report${month ? ` for ${month}` : ""} is ready. ` +
+    (file ? `I am sending the report PDF in the next message.` : `You can open it here:\n${reportFile}`) +
+    `\n\nYou can also see it in the app under Reports.\n\nThank you!`;
+  const chatUrl = `https://wa.me/${number}?text=${encodeURIComponent(text)}`;
+
+  const sendPdf = async () => {
+    setError("");
+    try {
+      if (canShareFile) {
+        await navigator.share({ files: [file], title: `${childName}'s report` });
+      } else {
+        const url = URL.createObjectURL(file);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = file.name;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 10000);
+      }
+      setSent(true);
+    } catch (err) {
+      if (err?.name !== "AbortError") setError("Couldn't open the share options. Try again.");
+    }
+  };
+
+  return (
+    <TSheet title={`Send ${childName}'s report`} subtitle={`To ${who} on WhatsApp`} onClose={onClose} dark={dark}>
+      <ol className="rshare-steps">
+        <li className={opened ? "done" : ""}>
+          <strong>Open {who}'s chat</strong>
+          <span>WhatsApp opens with the message ready. Press Send there, then come back here.</span>
+          <a className="rshare-btn" href={chatUrl} target="_blank" rel="noopener noreferrer" onClick={() => setOpened(true)}>
+            {opened ? "Open the chat again" : "Open chat"}
+          </a>
+        </li>
+        {file ? (
+          <li className={sent ? "done" : ""}>
+            <strong>{canShareFile ? "Send the PDF" : "Download the PDF"}</strong>
+            <span>{canShareFile
+              ? `Pick WhatsApp, then ${who}'s chat. It will be at the top of the list.`
+              : `Then attach ${file.name} in ${who}'s chat and press Send.`}</span>
+            <button type="button" className="rshare-btn" onClick={sendPdf}>
+              {sent ? (canShareFile ? "Send again" : "Download again") : (canShareFile ? "Send PDF" : "Download PDF")}
+            </button>
+            {error && <span className="rshare-error" role="alert">{error}</span>}
+          </li>
+        ) : (
+          <li>
+            <span className="rshare-error">The PDF couldn't be loaded, so the message includes the report link instead.</span>
+          </li>
+        )}
+      </ol>
+      {sent && <button type="button" className="rshare-done" onClick={onClose}>Done</button>}
+    </TSheet>
+  );
+};
+
 // ---------- student profile ----------
-const Stars = ({ n }) => <span className="tsp-stars" aria-label={`${n} out of 5`}>{"★".repeat(n)}<span>{"★".repeat(Math.max(0, 5 - n))}</span></span>;
+const Stars =({ n }) => <span className="tsp-stars" aria-label={`${n} out of 5`}>{"★".repeat(n)}<span>{"★".repeat(Math.max(0, 5 - n))}</span></span>;
 
 export const StudentProfileSheet = ({ student, dark, onClose, onWriteReport }) => {
   const [data, setData] = useState({ loading: true, att: [], reports: [], art: [], certs: [], failed: false });

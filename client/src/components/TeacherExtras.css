@@ -119,3 +119,17 @@
 .ar-card.quiet { border-left-color: #cbd5e1; padding-top: 6px; padding-bottom: 6px; }
 .teacher-container[data-theme="dark"] .ar-card .ar-row { border-color: #334155; }
 .teacher-container[data-theme="dark"] .ar-card.quiet { border-left-color: #475569; }
+
+/* Send a report to the parent on WhatsApp (two steps) */
+.rshare-steps { list-style: none; counter-reset: rs; margin: 4px 0 0; padding: 0; display: grid; gap: 12px; }
+.rshare-steps li { counter-increment: rs; position: relative; display: grid; gap: 6px; padding: 12px 14px 14px 52px; border: 1px solid var(--ts-border); border-radius: 14px; background: var(--ts-soft); }
+.rshare-steps li::before { content: counter(rs); position: absolute; left: 14px; top: 12px; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: .85rem; background: var(--ts-accent); color: #fff; }
+.rshare-steps li.done::before { content: "✓"; background: #0e7a5f; }
+.rshare-steps strong { font-size: .98rem; }
+.rshare-steps span { font-size: .85rem; color: var(--ts-muted); }
+.rshare-btn { justify-self: start; min-height: 44px; display: inline-flex; align-items: center; padding: 0 18px; border: none; border-radius: 10px; background: #0e7a5f; color: #fff; font: inherit; font-weight: 600; text-decoration: none; cursor: pointer; }
+.rshare-btn:hover { background: #0b6650; }
+.rshare-btn:focus-visible, .rshare-done:focus-visible { outline: 3px solid var(--ts-accent); outline-offset: 2px; }
+.rshare-steps .rshare-error { color: #b91c1c; }
+.tsheet-backdrop[data-theme="dark"] .rshare-steps .rshare-error { color: #fca5a5; }
+.rshare-done { margin-top: 14px; width: 100%; min-height: 44px; border-radius: 10px; border: 1px solid var(--ts-border); background: var(--ts-bg); color: var(--ts-text); font: inherit; font-weight: 600; cursor: pointer; }
