@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import axios from "axios";
 import { TeacherReportThread } from "./ParentSelf";
-import { StudentProfileSheet, TMoreSheet, TeacherInbox, useTeacherThreads, absenceFor, istDateKey, useTodayNotes, ClassNoteSheet, ReportsDueCard, AtRiskCard, reportMonthKey, ReportShareSheet } from "./TeacherExtras";
+import { StudentProfileSheet, TMoreSheet, TeacherInbox, useTeacherThreads, absenceFor, istDateKey, useTodayNotes, ClassNoteSheet, ReportsDueCard, AtRiskCard, reportMonthKey, ReportShareSheet, reportMessage } from "./TeacherExtras";
 import notify from "../utils/notify";
 import ToastHost from "./ToastHost";
 import ClassAttendanceCard from "./ClassAttendanceCard";
@@ -1706,9 +1706,9 @@ const TeacherDashboard = ({ user, onLogout }) => {
 
   // No parent number: share the PDF itself and let the teacher pick the chat.
   const sharePdfAnyChat = async (item, studentName, monthLabel) => {
-    const message = `Hi! Sharing ${studentName}'s art progress report${
-      monthLabel ? ` for ${monthLabel}` : ""
-    } from Thevenkyart Art Academy.`;
+    // Same wording as the parent-chat message; the PDF goes with it here.
+    const message = reportMessage({ childName: studentName, month: monthLabel })
+      .replace(" The report PDF is in the next message.", "");
     const fileName = `${studentName.replace(/\s+/g, "_")}_Report${
       monthLabel ? `_${monthLabel.replace(/\s+/g, "_")}` : ""
     }.pdf`;
