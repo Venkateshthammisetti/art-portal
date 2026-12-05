@@ -96,6 +96,20 @@ export const TMoreSheet = ({ items, active, onPick, onClose, dark }) => (
 //    and pick that chat. Where files can't be shared (computers), step 2
 //    downloads the PDF to attach in the chat instead.
 // share: { number, parentName, childName, month, file (File | null), reportFile }
+const APP_URL = "https://art-portal.netlify.app";
+// The WhatsApp message sent with a report. With a link (PDF couldn't be
+// attached) the report link goes in the message; otherwise the PDF follows it.
+export const reportMessage = ({ parentName, childName, month, link }) => {
+  const child = childName || "your child";
+  return (
+    `Hello ${parentName ? `${parentName} Sir/Madam` : "Sir/Madam"}, greetings from Thevenkyart Art Academy.\n\n` +
+    `Here is ${child}'s art report${month ? ` for ${month}` : ""}.` +
+    (link ? `\n${link}` : ` The report PDF is in the next message.`) +
+    `\n\nPlease have a look, and check ${child}'s art journey in our art portal:\n${APP_URL}\n\n` +
+    `If you have any feedback or anything you would like to tell us, please let us know.\n\n` +
+    `Thank you!`
+  );
+};
 export const ReportShareSheet = ({ share, dark, onClose }) => {
   const [opened, setOpened] = useState(false);
   const [sent, setSent] = useState(false);
@@ -104,12 +118,7 @@ export const ReportShareSheet = ({ share, dark, onClose }) => {
   const who = parentName || `${childName}'s parent`;
   const canShareFile = !!file && typeof navigator !== "undefined" && !!navigator.canShare && navigator.canShare({ files: [file] });
   // Plain text, no emoji (some phones show them as "?"), same as the fee reminder.
-  const text =
-    `Art progress report\n` +
-    `Hello ${parentName ? `${parentName} Sir/Madam` : "Sir/Madam"}, this is Thevenkyart Art Academy.\n\n` +
-    `${childName}'s art progress report${month ? ` for ${month}` : ""} is ready. ` +
-    (file ? `I am sending the report PDF in the next message.` : `You can open it here:\n${reportFile}`) +
-    `\n\nYou can also see it in the app under Reports.\n\nThank you!`;
+  const text = reportMessage({ parentName, childName, month, link: file ? "" : reportFile });
   const chatUrl = `https://wa.me/${number}?text=${encodeURIComponent(text)}`;
 
   const sendPdf = async () => {
