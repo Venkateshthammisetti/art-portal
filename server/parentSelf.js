@@ -22,6 +22,12 @@ const validId = (id) => mongoose.Types.ObjectId.isValid(id);
 const istToday = () => new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);
 const prettyDate = (ymd) => new Date(`${ymd}T00:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
 const SAFE_FIELDS = "-password -pushSubscription";
+// wa.me wants digits with the country code (same rules as Admin's fee reminder)
+const toWhatsAppNumber = (raw) => {
+  let d = String(raw || "").replace(/\D/g, "").replace(/^0+/, "");
+  if (d.length === 10) d = "91" + d;
+  return d.length >= 11 && d.length <= 15 ? d : null;
+};
 
 const loadParent = async (id, res) => {
   if (!validId(id)) { res.status(404).json({ message: "Not found" }); return null; }
@@ -355,6 +361,27 @@ module.exports = (upload) => {
       res.json({ ok: true });
     } catch (err) {
       res.status(500).json({ message: "Couldn't update" });
+    }
+  });
+
+  // ---------- teacher: send a report straight to the parent's WhatsApp ----------
+  // Like Admin's fee reminder, Share opens the parent's own chat. Teachers don't
+  // get parent phones in their lists, so the number is given only for a report
+  // that teacher wrote (or to an admin), at the moment they tap Share.
+  router.get("/feedback/:id/whatsapp", async (req, res) => {
+    try {
+      if (!validId(req.params.id)) return res.status(404).json({ message: "Not found" });
+      const report = await Feedback.findById(req.params.id).select("studentId teacherId").lean();
+      if (!report) return res.status(404).json({ message: "Not found" });
+      const { userId } = req.query;
+      const asker = validId(userId) ? await User.findById(userId).select("role").lean() : null;
+      const allowed = asker && (asker.role === "admin" || String(report.teacherId) === String(userId));
+      if (!allowed) return res.status(403).json({ message: "Not allowed" });
+      const parent = await User.findById(report.studentId).select("fullName childName phone").lean();
+      if (!parent) return res.status(404).json({ message: "Not found" });
+      res.json({ number: toWhatsAppNumber(parent.phone), parentName: parent.fullName || "", childName: parent.childName || "" });
+    } catch (err) {
+      res.status(500).json({ message: "Couldn't load the parent's number" });
     }
   });
 

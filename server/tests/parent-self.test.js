@@ -107,6 +107,21 @@ test("report conversation", async () => {
   assert.match(sent[0].title, /teacher replied/);
 });
 
+test("report share: parent's WhatsApp number only for the report's teacher or admin", async () => {
+  const s = school();
+  const report = t.add(t.models.Feedback, { studentId: s.aarav._id, teacherId: s.teacher._id, month: s.lastMonth, feedbackText: "Great work", rating: 5 });
+  const api = await t.serve(mount);
+
+  let r = await api("GET", `/api/feedback/${report._id}/whatsapp?userId=${s.diya._id}`);
+  assert.equal(r.status, 403, "a parent can't look up another parent's number");
+  r = await api("GET", `/api/feedback/${report._id}/whatsapp`);
+  assert.equal(r.status, 403, "no user, no number");
+  r = await api("GET", `/api/feedback/${report._id}/whatsapp?userId=${s.teacher._id}`);
+  assert.deepEqual(r.json, { number: "919963613404", parentName: "Ravi Kumar", childName: "Aarav" });
+  r = await api("GET", `/api/feedback/${report._id}/whatsapp?userId=${s.admin._id}`);
+  assert.equal(r.json.number, "919963613404");
+});
+
 test("payment proof: parent sends, admin approves or rejects", async () => {
   const s = school();
   const api = await t.serve(mount);

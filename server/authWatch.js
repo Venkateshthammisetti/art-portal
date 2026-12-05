@@ -98,6 +98,7 @@ const RULES = {
   "POST /api/feedback/:id/messages": "any", // the route checks the sender is this report's parent or teacher
   "PUT /api/feedback/:id/read": "any", // same
   "GET /api/feedback/teacher/:teacherId/threads": { roles: [A], self: "teacherId" },
+  "GET /api/feedback/:id/whatsapp": [A, T], // the route checks the teacher wrote this report
 
   "POST /api/fees/update": [A],
   "POST /api/fees/override": [A],
